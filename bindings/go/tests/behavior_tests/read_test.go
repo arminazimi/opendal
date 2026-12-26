@@ -45,8 +45,8 @@ func testsRead(cap *opendal.Capability) []behaviorTest {
 		testReadWithRange,
 		testReadWithRangeFrom,
 		testReadWithContentLengthHint,
-		testReadWithConcurrentChunkGap,
-		testReaderWithConcurrentChunkGap,
+		testReadWithConcurrentChunk,
+		testReaderWithConcurrentChunk,
 		testReaderWriteTo,
 		testReaderWriteToFileAfterSeek,
 		testReaderWriteToResults,
@@ -72,6 +72,10 @@ func testsRead(cap *opendal.Capability) []behaviorTest {
 	if cap.ReadWithVersion() {
 		tests = append(tests, testReadWithVersion)
 		tests = append(tests, testReaderWithVersion)
+	}
+	if cap.Stat() && isCapEnabled(cap.ReadWithIfVersionMatch, "read_with_if_version_match") &&
+		isCapEnabled(cap.ReadWithIfVersionNotMatch, "read_with_if_version_not_match") {
+		tests = append(tests, testReaderWithVersionConditions)
 	}
 	return tests
 }
@@ -221,7 +225,7 @@ func testReaderWriteToDestinationPanic(ctx context.Context, assert *require.Asse
 	})
 }
 
-func testReadWithConcurrentChunkGap(ctx context.Context, assert *require.Assertions, op *opendal.Operator, fixture *fixture) {
+func testReadWithConcurrentChunk(ctx context.Context, assert *require.Assertions, op *opendal.Operator, fixture *fixture) {
 	path, content, size := fixture.NewFile()
 
 	_, err := op.Write(ctx, path, content)
@@ -230,7 +234,6 @@ func testReadWithConcurrentChunkGap(ctx context.Context, assert *require.Asserti
 	bs, err := op.Read(ctx, path,
 		opendal.ReadWithConcurrent(2),
 		opendal.ReadWithChunk(1024*1024),
-		opendal.ReadWithGap(4096),
 	)
 	assert.Nil(err)
 	assert.Equal(size, uint(len(bs)), "read size")
@@ -249,7 +252,6 @@ func testReadWithWriteOptions(ctx context.Context, assert *require.Assertions, o
 		opendal.ReadWithRange(uint64(offset), uint64(length)),
 		opendal.ReadWithConcurrent(2),
 		opendal.ReadWithChunk(128*1024),
-		opendal.ReadWithGap(4096),
 	)
 	assert.Nil(err)
 	assert.Equal(length, int64(len(bs)), "read range size")
@@ -591,7 +593,7 @@ func testReaderSeek(ctx context.Context, assert *require.Assertions, op *opendal
 	assert.Equal(content[int64(size)-length:size], bs[:n], "read content")
 }
 
-func testReaderWithConcurrentChunkGap(ctx context.Context, assert *require.Assertions, op *opendal.Operator, fixture *fixture) {
+func testReaderWithConcurrentChunk(ctx context.Context, assert *require.Assertions, op *opendal.Operator, fixture *fixture) {
 	path, content, size := fixture.NewFile()
 
 	_, err := op.Write(ctx, path, content)
@@ -600,7 +602,6 @@ func testReaderWithConcurrentChunkGap(ctx context.Context, assert *require.Asser
 	r, err := op.Reader(ctx, path,
 		opendal.ReaderWithConcurrent(2),
 		opendal.ReaderWithChunk(1024*1024),
-		opendal.ReaderWithGap(4096),
 		opendal.ReaderWithPrefetch(2),
 	)
 	assert.Nil(err)
@@ -646,6 +647,42 @@ func testReaderWithIfMatch(ctx context.Context, assert *require.Assertions, op *
 	n, err := io.ReadFull(r, bs)
 	assert.Nil(err)
 	assert.Equal(content, bs[:n], "read content")
+}
+
+func testReaderWithVersionConditions(ctx context.Context, assert *require.Assertions, op *opendal.Operator, fixture *fixture) {
+	path, _, _ := fixture.NewFile()
+	_, err := op.Write(ctx, path, []byte("first"))
+	assert.NoError(err)
+	meta, err := op.Stat(ctx, path)
+	assert.NoError(err)
+	version, ok := meta.Version()
+	assert.True(ok)
+
+	read := func(opt opendal.WithReaderFn) ([]byte, error) {
+		r, err := op.Reader(ctx, path, opt)
+		if err != nil {
+			return nil, err
+		}
+		defer r.Close()
+		return io.ReadAll(r)
+	}
+	match := opendal.ReaderWithIfVersionMatch(version)
+	notMatch := opendal.ReaderWithIfVersionNotMatch(version)
+	data, err := read(match)
+	assert.NoError(err)
+	assert.Equal("first", string(data))
+	_, err = read(notMatch)
+	assert.Error(err)
+	assert.Equal(opendal.CodeConditionNotMatch, assertErrorCode(err))
+
+	_, err = op.Write(ctx, path, []byte("second"))
+	assert.NoError(err)
+	_, err = read(match)
+	assert.Error(err)
+	assert.Equal(opendal.CodeConditionNotMatch, assertErrorCode(err))
+	data, err = read(notMatch)
+	assert.NoError(err)
+	assert.Equal("second", string(data))
 }
 
 func testReaderWithVersion(ctx context.Context, assert *require.Assertions, op *opendal.Operator, fixture *fixture) {

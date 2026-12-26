@@ -48,25 +48,17 @@ export declare class BlockingReader {
  */
 export declare class BlockingWriter {
   /**
-   * # Safety
-   *
-   * > &mut self in async napi methods should be marked as unsafe
-   *
    * Write bytes into this writer.
    *
    * ### Example
    * ```javascript
-   * const writer = await op.writer("path/to/file");
-   * await writer.write(Buffer.from("hello world"));
-   * await writer.close();
+   * const writer = op.writerSync("path/to/file");
+   * writer.write(Buffer.from("hello world"));
+   * writer.close();
    * ```
    */
   write(content: Buffer | string): void
   /**
-   * # Safety
-   *
-   * > &mut self in async napi methods should be marked as unsafe
-   *
    * Close this writer.
    *
    * A failed close can leave an unfinished upload, such as an S3 multipart
@@ -918,8 +910,8 @@ export declare class Operator {
    * ```javascript
    * const list = await op.list("path/to/dir/");
    * for (let entry of list) {
-   *   let meta = await op.stat(entry.path);
-   *   if (meta.isFile) {
+   *   let meta = await op.stat(entry.path());
+   *   if (meta.isFile()) {
    *     // do something
    *   }
    * }
@@ -932,8 +924,8 @@ export declare class Operator {
    * ```javascript
    * const list = await op.list("path/to/dir/", { recursive: true });
    * for (let entry of list) {
-   *   let meta = await op.stat(entry.path);
-   *   if (meta.isFile) {
+   *   let meta = await op.stat(entry.path());
+   *   if (meta.isFile()) {
    *     // do something
    *   }
    * }
@@ -953,8 +945,8 @@ export declare class Operator {
    * ```javascript
    * const list = op.listSync("path/to/dir/");
    * for (let entry of list) {
-   *   let meta = op.statSync(entry.path);
-   *   if (meta.isFile) {
+   *   let meta = op.statSync(entry.path());
+   *   if (meta.isFile()) {
    *     // do something
    *   }
    * }
@@ -969,7 +961,7 @@ export declare class Operator {
    * for (let entry of list) {
    *   let path = entry.path();
    *   let meta = entry.metadata();
-   *   if (meta.isFile) {
+   *   if (meta.isFile()) {
    *     // do something
    *   }
    * }
@@ -1057,7 +1049,7 @@ export declare class Operator {
    * });
    * ```
    */
-  presignRead(path: string, expires: number, options?: Omit<ReadOptions, 'chunk' | 'concurrent' | 'gap' | 'contentLengthHint' | 'limit'> | undefined | null): Promise<PresignedRequest>
+  presignRead(path: string, expires: number, options?: Omit<ReadOptions, 'chunk' | 'concurrent' | 'contentLengthHint' | 'limit'> | undefined | null): Promise<PresignedRequest>
   /**
    * Get a presigned write request. Send the returned headers with the upload.
    * If you supply a checksum, pass the precomputed digest of the full file.
@@ -1964,13 +1956,6 @@ export interface ReaderOptions {
    */
   prefetch?: number
   /**
-   * Readers returned by `reader()` and `readerSync()` read the whole file as one range, so
-   * `gap`, which merges nearby ranges, has no effect.
-   *
-   * A negative value, or one above `2^64 - 1`, fails the operation.
-   */
-  gap?: bigint
-  /**
    * Read only when the file has this exact ETag.
    *
    * The condition succeeds when the file exists and its ETag equals this
@@ -2122,12 +2107,6 @@ export interface ReadOptions {
    * fails the read with an error of kind `Unsupported`.
    */
   chunk?: number
-  /**
-   * Each call to `read()` or `readSync()` reads a single byte range, so `gap` has no effect.
-   *
-   * A negative value, or one above `2^64 - 1`, fails the operation.
-   */
-  gap?: bigint
   /**
    * Read from this byte offset instead of from the start of the file.
    *

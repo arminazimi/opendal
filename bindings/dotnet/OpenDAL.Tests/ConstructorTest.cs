@@ -40,19 +40,6 @@ public class ConstructorTest
     }
 
     [Fact]
-    public void Dictionary_NullKey_ThrowsArgumentNullException()
-    {
-        Assert.Throws<ArgumentNullException>(() =>
-        {
-            var options = new Dictionary<string, string>
-            {
-                [null!] = "value",
-            };
-            _ = options;
-        });
-    }
-
-    [Fact]
     public void Constructor_OptionValueIsNull_ThrowsConfigInvalid()
     {
         var options = new Dictionary<string, string>
@@ -98,6 +85,18 @@ public class ConstructorTest
         using var op = new Operator(config);
 
         Assert.NotEqual(IntPtr.Zero, op.DangerousGetHandle());
+    }
+
+    [Fact]
+    public void Constructor_MiniMokaServiceConfig_UsesRegisteredScheme()
+    {
+        using var op = new Operator(new MiniMokaServiceConfig());
+
+        Assert.Equal("mini-moka", op.Info.Scheme);
+
+        byte[] content = [1, 2, 3];
+        op.Write("file", content);
+        Assert.Equal(content, op.Read("file"));
     }
 
     [Fact]

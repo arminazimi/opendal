@@ -125,6 +125,9 @@ class Operator {
   /**
    * @brief Read data from the operator
    *
+   * @note Either `GetReader` overload throws an `IsADirectory` error when its
+   * metadata lookup reports a directory.
+   *
    * @param path The path of the data
    * @return The reader of the data
    */
@@ -176,6 +179,46 @@ class Operator {
   void Rename(std::string_view src, std::string_view dst);
   void Rename(std::string_view src, std::string_view dst,
               const RenameOptions &options);
+
+  /**
+   * @brief Restore a file from its latest deleted state.
+   *
+   * Calling `Restore` on an already-live file succeeds. Calling it when no live
+   * file or recoverable deletion state exists throws a `std::exception` whose
+   * `what()` starts with `NotFound`.
+   *
+   * Requires `opendal::Capability::restore`. Throws a `std::exception` whose
+   * `what()` starts with `Unsupported` when the service does not support
+   * restore, or `IsADirectory` when `path` is a directory. Calling `Restore` on
+   * an uninitialized or moved-from `Operator` throws `std::logic_error`.
+   *
+   * @param path The path of the file to restore
+   */
+  void Restore(std::string_view path);
+
+  /**
+   * @brief Restore a file with extra options.
+   *
+   * Requires `opendal::Capability::restore`. Setting `RestoreOptions::version`
+   * requires `opendal::Capability::restore_with_version`, and setting
+   * `RestoreOptions::if_not_exists` requires
+   * `opendal::Capability::restore_with_if_not_exists` together with
+   * `RestoreOptions::version`.
+   *
+   * Throws a `std::exception` whose `what()` starts with `ConfigInvalid` when
+   * `if_not_exists` is set without `version`, `Unsupported` when a required
+   * capability is absent, `ConditionNotMatch` when `if_not_exists` is set and a
+   * file currently exists at `path`, `NotFound` when the selected version does
+   * not exist or, without a version, no live file or recoverable deletion state
+   * exists, or `IsADirectory` when `path` is a directory. If the selected
+   * version is missing and the condition also fails, which error is reported is
+   * unspecified. Calling `Restore` on an uninitialized or moved-from `Operator`
+   * throws `std::logic_error`.
+   *
+   * @param path The path of the file to restore
+   * @param options The restore options
+   */
+  void Restore(std::string_view path, const RestoreOptions &options);
 
   /**
    * @brief Remove a file or directory
@@ -230,7 +273,7 @@ class Operator {
  * @details It provides basic read and seek operations with a stream-like
  * interface.
  * @code{.cpp}
- * opendal::ReaderStream stream(operator.reader("path"));
+ * opendal::ReaderStream stream(op.GetReader("path"));
  * @endcode
  */
 class Reader {
@@ -502,7 +545,7 @@ class ReaderStream : public std::istream {
  * @details It provides next operation to get the next entry. You can also use
  * it like an iterator.
  * @code{.cpp}
- * auto lister = operator.lister("dir/");
+ * auto lister = op.GetLister("dir/");
  * for (const auto &entry : lister) {
  *   // Do something with entry
  * }

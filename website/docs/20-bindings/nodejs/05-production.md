@@ -15,7 +15,8 @@ checks** for the rest.
 
 A layer wraps an operator to add cross-cutting behavior without touching your
 storage code. Construct a layer, configure it, then apply it with
-`op.layer(layer.build())`, which returns an operator with the layer applied:
+`op.layer(layer.build())`, which returns an operator with the layer applied.
+For S3, use your bucket and region and [configure credentials](./03-connecting.md#credentials).
 
 ```javascript
 import { Operator, RetryLayer } from "opendal";
@@ -72,6 +73,29 @@ const op = new Operator("s3", { bucket: "my-bucket", region: "us-east-1" })
   .layer(retry.build())
   .layer(limit.build());
 ```
+
+## Trust a private certificate authority
+
+Pass the path to a PEM file containing one or more CA certificates as a
+string in `context.http.ca_path`. Both constructors read the file when they
+create the operator.
+
+```javascript
+import { Operator } from "opendal";
+
+const endpoint = "https://storage.example.org";
+const options = { "context.http.ca_path": "/etc/certs/storage-ca.pem" };
+const op = new Operator("http", { endpoint, ...options });
+const fromUri = Operator.fromUri(endpoint, options);
+```
+
+Each operator adds the certificates to its default roots and keeps certificate
+chain and hostname verification enabled. Other operators are unaffected.
+OpenDAL does not automatically load `NODE_EXTRA_CA_CERTS`.
+
+An empty path, an unreadable file, or an invalid or empty bundle throws an
+error with `kind === "ConfigInvalid"` at construction. Targets that cannot add
+CA certificates report `Unsupported`.
 
 ## Observability
 

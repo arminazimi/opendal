@@ -48,22 +48,34 @@ new Rust layer requires Node.js binding code.
 
 ## Quickstart
 
+Each `memory://` operator starts with an empty, private store. Reuse the operator
+within a test to share data without credentials or mocks.
+
 ```javascript
 import { Operator } from "opendal";
 
 async function main() {
-  const op = new Operator("fs", { root: "/tmp" });
-  await op.write("test", "Hello, World!");
-  const bs = await op.read("test");
+  const op = Operator.fromUri("memory://");
+
+  await op.write("hello.txt", "Hello, World!");
+
+  const bs = await op.read("hello.txt"); // returns a Buffer
   console.log(new TextDecoder().decode(bs));
-  const meta = await op.stat("test");
-  console.log(`contentLength: ${meta.contentLength}`);
+
+  const meta = await op.stat("hello.txt");
+  console.log(`size = ${meta.contentLength} bytes`);
+
+  await op.delete("hello.txt");
 }
 
 main();
 ```
 
-The API is promise-based; every operation has a synchronous `*Sync` variant too.
+To use S3, replace `memory://` with a trusted URI such as
+`s3://my-bucket/reports?region=us-west-2` and configure credentials separately.
+
+Most operations also have blocking variants such as `readSync` and `writeSync`.
+`presignRead`, `presignWrite`, `presignStat`, and `presignDelete` return promises only.
 For configuring backends, streaming, layers (retry, timeout, logging, throttle,
 concurrency limits), presigned URLs, and Next.js usage, see the full
 [user guide](https://opendal.apache.org/docs/bindings/nodejs).

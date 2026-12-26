@@ -360,7 +360,6 @@ impl Operator {
         })
     }
 
-    //noinspection DuplicatedCode
     /// Write bytes into a path.
     ///
     /// ### Example
@@ -396,7 +395,6 @@ impl Operator {
         })
     }
 
-    //noinspection DuplicatedCode
     /// Write multiple bytes into a path.
     ///
     /// It could be used to write large file in a streaming way.
@@ -435,7 +433,6 @@ impl Operator {
         Ok(BlockingWriter(writer))
     }
 
-    //noinspection DuplicatedCode
     /// Write bytes into a path synchronously.
     ///
     /// ### Example
@@ -904,8 +901,8 @@ impl Operator {
     /// ```javascript
     /// const list = await op.list("path/to/dir/");
     /// for (let entry of list) {
-    ///   let meta = await op.stat(entry.path);
-    ///   if (meta.isFile) {
+    ///   let meta = await op.stat(entry.path());
+    ///   if (meta.isFile()) {
     ///     // do something
     ///   }
     /// }
@@ -918,8 +915,8 @@ impl Operator {
     /// ```javascript
     /// const list = await op.list("path/to/dir/", { recursive: true });
     /// for (let entry of list) {
-    ///   let meta = await op.stat(entry.path);
-    ///   if (meta.isFile) {
+    ///   let meta = await op.stat(entry.path());
+    ///   if (meta.isFile()) {
     ///     // do something
     ///   }
     /// }
@@ -952,8 +949,8 @@ impl Operator {
     /// ```javascript
     /// const list = op.listSync("path/to/dir/");
     /// for (let entry of list) {
-    ///   let meta = op.statSync(entry.path);
-    ///   if (meta.isFile) {
+    ///   let meta = op.statSync(entry.path());
+    ///   if (meta.isFile()) {
     ///     // do something
     ///   }
     /// }
@@ -968,7 +965,7 @@ impl Operator {
     /// for (let entry of list) {
     ///   let path = entry.path();
     ///   let meta = entry.metadata();
-    ///   if (meta.isFile) {
+    ///   if (meta.isFile()) {
     ///     // do something
     ///   }
     /// }
@@ -1103,7 +1100,7 @@ impl Operator {
         path: String,
         expires: f64,
         #[napi(
-            ts_arg_type = "Omit<ReadOptions, 'chunk' | 'concurrent' | 'gap' | 'contentLengthHint' | 'limit'> | undefined | null"
+            ts_arg_type = "Omit<ReadOptions, 'chunk' | 'concurrent' | 'contentLengthHint' | 'limit'> | undefined | null"
         )]
         options: Option<options::ReadOptions>,
     ) -> Result<PromiseRaw<'env, PresignedRequest>> {
@@ -1592,20 +1589,16 @@ pub struct BlockingWriter(opendal::blocking::Writer);
 
 #[napi]
 impl BlockingWriter {
-    /// # Safety
-    ///
-    /// > &mut self in async napi methods should be marked as unsafe
-    ///
     /// Write bytes into this writer.
     ///
     /// ### Example
     /// ```javascript
-    /// const writer = await op.writer("path/to/file");
-    /// await writer.write(Buffer.from("hello world"));
-    /// await writer.close();
+    /// const writer = op.writerSync("path/to/file");
+    /// writer.write(Buffer.from("hello world"));
+    /// writer.close();
     /// ```
     #[napi]
-    pub unsafe fn write(&mut self, env: &Env, content: Either<Buffer, String>) -> Result<()> {
+    pub fn write(&mut self, env: &Env, content: Either<Buffer, String>) -> Result<()> {
         let c = match content {
             Either::A(buf) => buf.as_ref().to_owned(),
             Either::B(s) => s.into_bytes(),
@@ -1613,10 +1606,6 @@ impl BlockingWriter {
         self.0.write(c).map_err(format_napi_error(env))
     }
 
-    /// # Safety
-    ///
-    /// > &mut self in async napi methods should be marked as unsafe
-    ///
     /// Close this writer.
     ///
     /// A failed close can leave an unfinished upload, such as an S3 multipart
@@ -1630,7 +1619,7 @@ impl BlockingWriter {
     /// writer.close();
     /// ```
     #[napi]
-    pub unsafe fn close(&mut self, env: &Env) -> Result<()> {
+    pub fn close(&mut self, env: &Env) -> Result<()> {
         self.0.close().map(|_| ()).map_err(format_napi_error(env))
     }
 

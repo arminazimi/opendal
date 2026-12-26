@@ -54,6 +54,8 @@ class HttpContextConfig(TypedDict, total=False):
     Supply positive durations for the timeouts.
     """
 
+    ca_path: str
+    """Path to a PEM file of additional trusted CA certificates for this operator."""
     proxy: str
     """The HTTP or HTTPS proxy URL."""
     no_proxy: list[str]
@@ -718,15 +720,15 @@ class HdfsNativeConfig(TypedDict):
     kerberos_keytab: NotRequired[str]
     """Path to the keytab that the client obtains Kerberos tickets from.  Requires `kerberos_principal`. The client keeps the tickets in an in-memory credential cache that belongs to this service, unless `kerberos_cache` is set."""
     kerberos_principal: NotRequired[str]
-    """Kerberos principal that the client authenticates as.  Set `hadoop.security.authentication` to `kerberos` in `options` or in the Hadoop configuration files. With any `kerberos_*` option, building the service, for example through `Operator`, fails with `opendal.exceptions.ConfigInvalid` when the effective value is unset or exactly `simple`, because the client would ignore the Kerberos settings and connect with simple authentication. Other values pass this check, and building does not connect to the cluster, so other authentication problems surface on the first operation.  Without `kerberos_keytab` or `kerberos_cache`, the client looks up this principal's tickets in the default credential cache. When no `kerberos_*` option is set, a client with Kerberos authentication uses the default principal of the default credential cache."""
+    """Kerberos principal that the client authenticates as.  Set `hadoop.security.authentication` to `kerberos` in `options` or in the Hadoop configuration files. With any `kerberos_*` option, building the service, for example through `Operator`, fails with `opendal.exceptions.ConfigInvalid` when the effective value is unset or exactly `simple`, because the client would ignore the Kerberos settings and connect with simple authentication. Other values pass this check, and building does not connect to the cluster, so other authentication problems surface on the first operation.  Without `kerberos_keytab` or `kerberos_cache`, the client looks up this principal's tickets in the default credential cache. When no `kerberos_*` option is set, a client with Kerberos authentication uses the default principal of the default credential cache, unless a token for the NameNode in `HADOOP_TOKEN_FILE_LOCATION` takes precedence."""
     name_node: NotRequired[str]
-    """NameNode or cluster that the client connects to.  - `default`: use `fs.defaultFS` from the Hadoop configuration or `options`. - `hdfs://mycluster`: use a logical nameservice configured in Hadoop. - `hdfs://127.0.0.1:9000`: connect to a single NameNode. - `hdfs://namenode1:9000,namenode2:9000`: connect to an HDFS HA cluster by its addresses. - `viewfs://mycluster`: use the ViewFS mount table `fs.viewfs.mounttable.mycluster.*` from the Hadoop configuration."""
+    """NameNode or cluster that the client connects to.  - `default`: use `fs.defaultFS` from the Hadoop configuration or `options`. - `hdfs://mycluster`: use a logical nameservice configured in Hadoop. For a delegation token issued to `ha-hdfs:mycluster`, use this URI or `default` if `fs.defaultFS` points to `hdfs://mycluster`. - `hdfs://127.0.0.1:9000`: connect to a single NameNode. - `hdfs://namenode1:9000,namenode2:9000`: connect to an HDFS HA cluster by its addresses. - `viewfs://mycluster`: use the ViewFS mount table `fs.viewfs.mounttable.mycluster.*` from the Hadoop configuration."""
     options: NotRequired[dict[str, str]]
     """Hadoop configuration properties for the client, such as `dfs.client.socket-timeout`.  These properties override the values from the Hadoop configuration files. See `config_dir` for the files the client reads."""
     root: NotRequired[str | os.PathLike[str]]
     """work dir of this backend"""
     user: NotRequired[str]
-    """HDFS user that the client acts as.  Without Kerberos, the NameNode accepts this name as the caller. When `user` is unset, the client uses `HADOOP_USER_NAME`, then the operating system user.  With Kerberos, the authenticated principal impersonates this user. The cluster must allow the impersonation through its `hadoop.proxyuser.*` settings. When `user` is unset, the client uses `HADOOP_PROXY_USER`; when that is also unset, it acts as the principal."""
+    """HDFS user that the client acts as.  Without Kerberos, the NameNode accepts this name as the caller. When `user` is unset, the client uses `HADOOP_USER_NAME`, then the operating system user.  With Kerberos, the authenticated principal impersonates this user. The cluster must allow the impersonation through its `hadoop.proxyuser.*` settings. When `user` is unset, the client uses `HADOOP_PROXY_USER`; when that is also unset, it acts as the principal.  Without `kerberos_*` options, a token for the NameNode in `HADOOP_TOKEN_FILE_LOCATION` takes precedence when the NameNode accepts tokens. The NameNode then treats the token's owner as the caller, and `user` does not change it."""
 
 
 class HetznerConfig(TypedDict):
@@ -859,28 +861,6 @@ class IonosConfig(TypedDict):
     """Root within the bucket. The default is `/`."""
     secret_access_key: NotRequired[str]
     """Secret access key. Set this field together with `access_key_id`."""
-
-
-class IpfsConfig(TypedDict):
-    """Configuration for the `ipfs` service."""
-
-    scheme: Required[Literal["ipfs"]]
-    """The service scheme; fixed to `"ipfs"`."""
-    endpoint: NotRequired[str]
-    """IPFS gateway endpoint."""
-    root: NotRequired[str | os.PathLike[str]]
-    """IPFS root."""
-
-
-class IpmfsConfig(TypedDict):
-    """Configuration for the `ipmfs` service."""
-
-    scheme: Required[Literal["ipmfs"]]
-    """The service scheme; fixed to `"ipmfs"`."""
-    endpoint: NotRequired[str]
-    """Endpoint for ipfs."""
-    root: NotRequired[str | os.PathLike[str]]
-    """Root for ipfs."""
 
 
 class KoofrConfig(TypedDict):
@@ -1969,8 +1949,6 @@ ServiceConfig = (
     | IbmCosConfig
     | IdriveE2Config
     | IonosConfig
-    | IpfsConfig
-    | IpmfsConfig
     | KoofrConfig
     | LakefsS3Config
     | MemcachedConfig
@@ -2064,8 +2042,6 @@ __all__ = [
     "IbmCosConfig",
     "IdriveE2Config",
     "IonosConfig",
-    "IpfsConfig",
-    "IpmfsConfig",
     "KoofrConfig",
     "LakefsS3Config",
     "MemcachedConfig",

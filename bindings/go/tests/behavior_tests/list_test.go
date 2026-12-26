@@ -48,6 +48,9 @@ func testsList(cap *opendal.Capability) []behaviorTest {
 	if cap.ListWithRecursive() {
 		tests = append(tests, testListWithRecursive)
 	}
+	if cap.ListWithGlob() {
+		tests = append(tests, testListWithGlob)
+	}
 	if cap.ListWithStartAfter() {
 		tests = append(tests, testListWithStartAfter)
 	}
@@ -163,6 +166,7 @@ func testListNonExistDir(ctx context.Context, assert *require.Assertions, op *op
 	assert.Nil(err)
 	defer obs.Close()
 	assert.False(obs.Next(ctx), "dir should only return empty")
+	assert.Nil(obs.Error())
 }
 
 func testListSubDir(ctx context.Context, assert *require.Assertions, op *opendal.Operator, fixture *fixture) {
@@ -372,6 +376,28 @@ func testListWithRecursive(ctx context.Context, assert *require.Assertions, op *
 	assert.Contains(paths, fileTop, "recursive list must include top-level file")
 	assert.Contains(paths, fileMid, "recursive list must include file in sub-directory")
 	assert.Contains(paths, fileDeep, "recursive list must include file in deep directory")
+}
+
+func testListWithGlob(ctx context.Context, assert *require.Assertions, op *opendal.Operator, fixture *fixture) {
+	parent := fixture.NewDirPath()
+	subdir := fixture.PushPath(parent + "day/")
+	assert.NoError(op.CreateDir(ctx, parent))
+	assert.NoError(op.CreateDir(ctx, subdir))
+	for _, path := range []string{parent + "a.parquet", subdir + "b.parquet", subdir + "c.txt"} {
+		_, err := op.Write(ctx, fixture.PushPath(path), []byte("data"))
+		assert.NoError(err)
+	}
+
+	obs, err := op.List(ctx, parent, opendal.ListWithGlob("**/*.parquet"))
+	assert.NoError(err)
+	defer obs.Close()
+
+	var paths []string
+	for obs.Next(ctx) {
+		paths = append(paths, obs.Entry().Path())
+	}
+	assert.NoError(obs.Error())
+	assert.ElementsMatch([]string{parent + "a.parquet", subdir + "b.parquet"}, paths)
 }
 
 func testListWithLimit(ctx context.Context, assert *require.Assertions, op *opendal.Operator, fixture *fixture) {

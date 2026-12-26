@@ -102,26 +102,45 @@ classifier.
 
 ## Quickstart
 
+Build the Java and native JARs [from source](CONTRIBUTING.md) to use
+`Operator.fromUri` and `AsyncOperator.fromUri`. Maven Central 0.51.0 has neither
+factory. For the memory example on 0.51.0, replace `Operator.fromUri("memory://")`
+with `Operator.of("memory", java.util.Collections.emptyMap())`.
+
+Each `memory://` operator starts with an empty, private store. Reuse the operator
+within a test to share data without credentials or mocks.
+
 ```java
-import java.util.HashMap;
-import java.util.Map;
-import org.apache.opendal.AsyncOperator;
+package org.apache.opendal.examples;
+
+import org.apache.opendal.Metadata;
+import org.apache.opendal.Operator;
 
 public class Main {
-  public static void main(String[] args) {
-    final Map<String, String> conf = new HashMap<>();
-    conf.put("root", "/tmp");
+    public static void main(String[] args) {
+        try (Operator op = Operator.fromUri("memory://")) {
+            op.write("hello.txt", "Hello, World!");
 
-    try (AsyncOperator op = AsyncOperator.of("fs", conf)) {
-      op.write("/path/to/data", "Hello world").join();
-      System.out.println(new String(op.read("/path/to/data").join()));
+            byte[] data = op.read("hello.txt");
+            System.out.println(new String(data));
+
+            Metadata meta = op.stat("hello.txt");
+            System.out.println("size = " + meta.getContentLength() + " bytes");
+
+            op.delete("hello.txt");
+        }
     }
-  }
 }
 ```
 
-Use the synchronous `Operator` for blocking calls, or `AsyncOperator` for
-`CompletableFuture`-based calls.
+With a source build, replace `memory://` with a trusted URI such as
+`s3://my-bucket/reports?region=us-west-2` and configure credentials separately.
+
+For `CompletableFuture`-based calls, use `AsyncOperator.fromUri` in a source
+build or `AsyncOperator.of("memory", java.util.Collections.emptyMap())` on 0.51.0.
+Both URI factories accept a map of extra options that override matching query keys.
+See [Connecting to your storage](../../website/docs/20-bindings/java/03-connecting.md#from-an-operator-uri)
+for executor, layer and context options.
 
 ## Reuse a reader
 
@@ -142,6 +161,25 @@ covers streams and resource lifetimes.
 See [ReaderOptions](src/main/java/org/apache/opendal/ReaderOptions.java) for all
 supported options, defaults, and constraints.
 
+## List entries incrementally
+
+`Operator.list` and `AsyncOperator.list` collect all entries. With a source build,
+use `Operator.createLister` to process entries as they arrive or stop early.
+
+```java
+try (OperatorLister lister = op.createLister("logs/")) {
+    while (lister.hasNext()) {
+        System.out.println(lister.next().getPath());
+    }
+}
+```
+
+Close the lister separately from the operator. The lister keeps working after
+its operator closes. Both `createLister(path, options)` and `list(path, options)`
+accept the same [ListOptions](src/main/java/org/apache/opendal/ListOptions.java).
+The [Java task guide](../../website/docs/20-bindings/java/04-tasks.md#list-entries-incrementally)
+shows how to stop before fetching more pages.
+
 ## Documentation
 
 The full user guide — getting started, connecting to services, common tasks, and
@@ -150,7 +188,7 @@ going to production — lives at
 
 ## Contributing
 
-The Maven `source-release.zip` includes `bindings/java` and the Rust `core`
+The Maven `source-release.zip` includes `bindings/java` and the `rust`
 workspace. After extracting it, run `./mvnw package` from `bindings/java`.
 The wrapper downloads its JAR on first use; the source archive does not bundle it.
 
