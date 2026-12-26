@@ -240,7 +240,7 @@ describe('LoggingLayer', () => {
   test('writes standalone output to a file URL', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'opendal-logging-'))
     try {
-      const file = join(directory, 'opendal.log')
+      const file = join(directory, 'opendal log.log')
       const logging = new LoggingLayer({ output: pathToFileURL(file).href, level: 'warn' })
       const op = new Operator('memory').layer(logging.build())
 

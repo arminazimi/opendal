@@ -34,6 +34,7 @@ use napi::threadsafe_function::ThreadsafeFunction;
 use napi::threadsafe_function::ThreadsafeFunctionCallMode;
 use opendal::raw::Operation;
 use opendal::raw::ServiceInfo;
+use url::Url;
 
 use crate::validate::duration_from_millis;
 use tokio::sync::Semaphore;
@@ -365,6 +366,7 @@ impl LogLevel {
 #[derive(Clone, Debug)]
 pub struct LogEvent {
     /// Event severity: `debug`, `warn`, or `error`.
+    #[napi(ts_type = "'debug' | 'warn' | 'error'")]
     pub level: LogLevel,
     /// Scheme of the service that handled the operation.
     pub service: String,
@@ -388,6 +390,7 @@ pub struct LoggingLayerOptions<'a> {
     #[napi(ts_type = "(event: LogEvent) => void")]
     pub on_log: Option<Function<'a, LogEvent, Unknown<'static>>>,
     /// Minimum severity to emit: `debug`, `warn`, or `error`. Defaults to `debug`.
+    #[napi(ts_type = "LogLevel | 'debug' | 'warn' | 'error'")]
     pub level: Option<LogLevel>,
     /// Write formatted events to a standalone sink.
     ///
@@ -421,12 +424,17 @@ impl LogOutput {
             Some(Either::A(true)) => Ok(Some(Self::Stderr)),
             Some(Either::B(target)) if target == "stderr" => Ok(Some(Self::Stderr)),
             Some(Either::B(target)) => {
-                let Some(path) = target.strip_prefix("file://") else {
-                    return Err(Error::new(
-                        Status::InvalidArg,
-                        "output must be true, 'stderr', or a file:// URL",
-                    ));
-                };
+                let path = Url::parse(&target)
+                    .ok()
+                    .and_then(|url| url.to_file_path().ok())
+                    .ok_or_else(|| {
+                        Error::new(
+                            Status::InvalidArg,
+                            format!(
+                                "output must be true, 'stderr', or a file:// URL, got '{target}'"
+                            ),
+                        )
+                    })?;
                 let file = OpenOptions::new()
                     .create(true)
                     .append(true)

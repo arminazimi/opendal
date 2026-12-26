@@ -1833,7 +1833,7 @@ export interface ListOptions {
 /** A structured, redacted operation logging event. */
 export interface LogEvent {
   /** Event severity: `debug`, `warn`, or `error`. */
-  level: LogLevel
+  level: 'debug' | 'warn' | 'error'
   /** Scheme of the service that handled the operation. */
   service: string
   /** Name of the service that handled the operation. */
@@ -1856,7 +1856,7 @@ export interface LoggingLayerOptions {
    */
   onLog?: (event: LogEvent) => void
   /** Minimum severity to emit: `debug`, `warn`, or `error`. Defaults to `debug`. */
-  level?: LogLevel
+  level?: LogLevel | 'debug' | 'warn' | 'error'
   /**
    * Write formatted events to a standalone sink.
    *
@@ -1867,7 +1867,7 @@ export interface LoggingLayerOptions {
 }
 
 /** Severity of a logging event. */
-export declare const enum LogLevel {
+export declare enum LogLevel {
   /** Normal operation lifecycle events. */
   Debug = 'debug',
   /** Expected errors. */
