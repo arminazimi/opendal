@@ -37,7 +37,7 @@ The Node.js binding exposes these layers:
 | `TimeoutLayer` | Bounds slow operations (`timeout` for non-IO ops, `ioTimeout` for IO ops; both in ms). |
 | `ConcurrentLimitLayer` | Caps concurrent operations (`new ConcurrentLimitLayer(permits)`, plus `httpPermits`). |
 | `ThrottleLayer` | Rate-limits bandwidth (`new ThrottleLayer(bandwidth, burst)`). |
-| `LoggingLayer` | Emits structured logs through Rust's `log` facade to stderr (filtered by `RUST_LOG`). |
+| `LoggingLayer` | Records operation events as structured, redacted objects (`onLog`) or formatted output (`output`, stderr by default). |
 
 ## Combining layers
 
@@ -75,18 +75,38 @@ const op = new Operator("s3", { bucket: "my-bucket", region: "us-east-1" })
 
 ## Observability
 
-`LoggingLayer` emits structured logs through Rust's `log` facade
-(`opendal::services` and `opendal::services::http`) to stderr. Constructing the
-first `LoggingLayer` installs an `env_logger` backend that reads `RUST_LOG` at
-that point. Only `Error` records are emitted by default; to change the log
-level, set `RUST_LOG` before creating the layer:
+`LoggingLayer` records storage operation events. Without options it is silent.
 
-```shell
-RUST_LOG=debug node app.js
+Pass `onLog` to receive structured, redacted events on the Node.js event loop:
+
+```javascript
+const logging = new LoggingLayer({
+  level: "debug", // "debug" (default), "warn", or "error"
+  onLog(event) {
+    // { level, service, name, operation, message, errorKind? }
+    console.log(event.level, event.operation, event.message, event.errorKind);
+  },
+});
+const op = new Operator("memory").layer(logging.build());
 ```
 
-If the process already has a Rust `log` backend installed, that backend is used
-instead.
+Events carry only structured, redacted fields; object paths, raw errors, and
+raw context are never forwarded. Callback delivery is non-blocking and drops
+events when its bounded queue is full. The callback does not keep the Node.js
+event loop alive.
+
+To write formatted events without a callback, configure standalone output. It
+defaults to `stderr` (`output: true` or `output: "stderr"`); a `file:///path`
+URL appends to that file:
+
+```javascript
+const logging = new LoggingLayer({ output: true, level: "warn" });
+```
+
+Normal operation events use `debug`, expected errors use `warn`, and unexpected
+errors use `error`. `level` filters events before they are enqueued or written.
+Only storage operation events are emitted for now; outbound HTTP events are not
+included.
 
 ## Error handling
 
