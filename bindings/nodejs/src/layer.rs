@@ -426,6 +426,7 @@ impl LogOutput {
             Some(Either::B(target)) => {
                 let path = Url::parse(&target)
                     .ok()
+                    .filter(|url| url.scheme() == "file")
                     .and_then(|url| url.to_file_path().ok())
                     .ok_or_else(|| {
                         Error::new(

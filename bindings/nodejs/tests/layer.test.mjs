@@ -257,6 +257,8 @@ describe('LoggingLayer', () => {
   })
 
   test('rejects an unsupported output target', () => {
-    assertInvalidArgument(() => new LoggingLayer({ output: 'stdout' }), 'output')
+    for (const output of ['stdout', 'http://localhost/tmp/unexpected.log']) {
+      assertInvalidArgument(() => new LoggingLayer({ output }), 'output')
+    }
   })
 })
